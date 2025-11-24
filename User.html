@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electronic Invest - User App Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap');
+        
+        body { 
+            font-family: 'Hind Siliguri', sans-serif; 
+            background-color: #0b1121; 
+            color: #e2e8f0; 
+            padding-bottom: 110px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* গ্রাডিয়েন্ট এবং গ্লাস ইফেক্ট */
+        .gradient-bg { background: linear-gradient(135deg, #6366f1, #8b5cf6, #d946ef); }
+        .card-gradient { background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); }
+        .glass { 
+            background: rgba(30, 41, 59, 0.7); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255, 255, 255, 0.08); 
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* পেজ অ্যানিমেশন */
+        .page { display: none; opacity: 0; transform: translateY(10px); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .page.active { display: block; opacity: 1; transform: translateY(0); }
+        
+        /* স্লাইডার এবং স্ক্রল */
+        .slider-container { position: relative; width: 100%; height: 180px; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5); }
+        .slide { position: absolute; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1s ease-in-out; transform: scale(1.05); }
+        .slide.active-slide { opacity: 1; transform: scale(1); transition: opacity 1s, transform 6s; }
+
+        .scroll-container { height: 150px; overflow: hidden; position: relative; mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent); }
+        .scroll-content { animation: scrollUp 10s linear infinite; }
+        @keyframes scrollUp { 0% { transform: translateY(0); } 100% { transform: translateY(-50%); } }
+
+        /* ইনপুট ফিল্ড ডিজাইন */
+        .input-field { 
+            background: #1e293b; border: 1px solid #334155; color: white; width: 100%; 
+            padding: 14px; border-radius: 12px; outline: none; transition: 0.3s; font-size: 14px; 
+        }
+        .input-field:focus { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+        
+        .progress-bar { height: 6px; background: #334155; border-radius: 10px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #10b981, #34d399); width: 0%; transition: width 1s; }
+        .spin-wheel { transition: transform 4s cubic-bezier(0.25, 0.1, 0.25, 1); }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen relative bg-[#0b1121] shadow-2xl border-x border-slate-800">
+
+    <div id="loader" class="fixed inset-0 bg-[#0b1121]/95 z-[100] flex flex-col items-center justify-center hidden">
+        <div class="animate-spin rounded-full h-12 w-12 border-t-4 border-b-4 border-indigo-500 mb-4"></div>
+        <p class="text-xs text-indigo-400 font-bold tracking-widest animate-pulse">PROCESSING...</p>
+    </div>
+
+    <div id="ban-screen" class="fixed inset-0 bg-[#0b1121] z-[90] flex flex-col items-center justify-center p-6 hidden text-center">
+        <div class="w-24 h-24 bg-red-500/10 rounded-full flex items-center justify-center mb-6 animate-pulse">
+            <i class="fa-solid fa-ban text-5xl text-red-500"></i>
+        </div>
+        <h2 class="text-3xl font-bold text-white mb-2">Account Restricted</h2>
+        <p class="text-slate-400 text-sm mb-8">সন্দেহজনক কার্যকলাপের কারণে আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে।</p>
+        <button onclick="localStorage.clear(); location.reload()" class="bg-slate-800 px-8 py-3 rounded-full text-white border border-slate-600">লগআউট</button>
+    </div>
+
+    <div id="auth-page" class="fixed inset-0 bg-[#0b1121] z-50 flex flex-col items-center justify-center p-6 overflow-y-auto">
+        <div class="w-full max-w-sm">
+            <div class="text-center mb-10">
+                <div class="w-20 h-20 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-indigo-600/30 mb-5">
+                    <i class="fa-solid fa-bolt text-4xl text-white"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-white">Electronic Invest</h1>
+                <p class="text-slate-400 text-xs mt-2">স্মার্ট ইনভেস্টমেন্ট, নিশ্চিত ফিউচার</p>
+            </div>
+
+            <div class="flex bg-slate-800/50 p-1.5 rounded-xl mb-8 border border-slate-700">
+                <button onclick="switchAuth('login')" id="btn-login" class="flex-1 py-3 rounded-lg text-sm font-bold bg-indigo-600 text-white shadow-lg transition-all">লগইন</button>
+                <button onclick="switchAuth('register')" id="btn-register" class="flex-1 py-3 rounded-lg text-sm font-bold text-slate-400 transition-all">রেজিস্ট্রেশন</button>
+            </div>
+            
+            <div class="space-y-4">
+                <div id="reg-fields" class="hidden space-y-4 animate-fade-in">
+                    <input type="text" id="reg-name" class="input-field" placeholder="আপনার নাম লিখুন">
+                    <input type="number" id="reg-ref" class="input-field" placeholder="রেফার কোড (Optional)">
+                </div>
+                <input type="number" id="auth-phone" class="input-field" placeholder="মোবাইল নাম্বার (017...)" maxlength="11">
+                <input type="password" id="auth-pass" class="input-field" placeholder="পাসওয়ার্ড">
+                <button onclick="handleAuth()" id="submit-btn" class="w-full gradient-bg py-4 rounded-xl font-bold text-white shadow-lg active:scale-95 transition mt-4">লগইন করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-ui" class="hidden pt-4 px-4">
+        
+        <div class="flex justify-between items-center mb-6 bg-slate-800/80 p-3 rounded-2xl border border-slate-700 shadow-lg sticky top-2 z-30 backdrop-blur-md">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-indigo-600 p-0.5 shadow-md">
+                    <div class="w-full h-full bg-slate-800 rounded-full flex items-center justify-center overflow-hidden">
+                        <i class="fa-solid fa-user text-indigo-300"></i>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white text-sm" id="header-name">Loading...</h4>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-400 font-mono" id="header-phone">...</span>
+                        <span class="text-[9px] px-1.5 py-0.5 rounded font-bold bg-red-500/20 text-red-400 border border-red-500/30" id="header-status">Inactive</span>
+                    </div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-bold px-3 py-1 rounded-full mb-1 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-crown"></i> <span id="header-vip">VIP 0</span>
+                </div>
+                <i onclick="navTo('page-support')" class="fa-solid fa-headset text-slate-400 ml-2 cursor-pointer hover:text-white"></i>
+            </div>
+        </div>
+
+        <div id="notice-modal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-6 hidden backdrop-blur-sm">
+            <div class="bg-[#1e293b] w-full max-w-sm p-6 rounded-3xl border border-indigo-500/30 relative animate-bounce">
+                <button onclick="document.getElementById('notice-modal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+                <div class="text-center">
+                    <i class="fa-solid fa-bullhorn text-4xl text-amber-400 mb-4"></i>
+                    <h3 class="text-xl font-bold text-white mb-2">নোটিশ</h3>
+                    <p class="text-slate-300 text-sm leading-relaxed" id="modal-notice-text">...</p>
+                    <button onclick="document.getElementById('notice-modal').classList.add('hidden')" class="w-full bg-indigo-600 text-white py-2.5 rounded-xl font-bold mt-5">বুঝেছি</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-home" class="page active">
+            <div class="slider-container mb-6 border border-slate-700 bg-slate-800" id="slider-box">
+                <div class="w-full h-full flex items-center justify-center text-slate-500 animate-pulse text-xs">Loading Slider...</div>
+            </div>
+
+            <div class="bg-slate-800/90 rounded-xl p-3 mb-6 flex items-center gap-3 border-l-4 border-indigo-500 shadow-lg overflow-hidden">
+                <i class="fa-solid fa-volume-high text-indigo-400 animate-pulse"></i>
+                <div class="flex-1 overflow-hidden">
+                    <marquee scrollamount="5" class="text-xs text-white font-medium" id="marquee-text">
+                        Electronic Invest এ আপনাকে স্বাগতম! বেশি বেশি রেফার করুন এবং ইনকাম করুন।
+                    </marquee>
+                </div>
+            </div>
+
+            <div class="gradient-bg rounded-[24px] p-6 text-white shadow-xl shadow-indigo-900/30 mb-8 relative overflow-hidden group">
+                <div class="relative z-10">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[10px] text-indigo-100 font-bold uppercase tracking-wider opacity-80">বর্তমান ব্যালেন্স</p>
+                            <h2 class="text-4xl font-bold mt-1 mb-5 tracking-tight">৳ <span id="balance-display">0.00</span></h2>
+                        </div>
+                        <div class="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 backdrop-blur-md">
+                            <p class="text-[9px] font-bold uppercase">Team</p>
+                            <p class="text-lg font-bold text-center" id="active-team-count">0</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-3">
+                        <button onclick="navTo('page-deposit')" class="flex-1 bg-white text-indigo-600 py-3 rounded-xl text-xs font-bold shadow-lg flex items-center justify-center gap-2 hover:bg-slate-100 transition">
+                            <i class="fa-solid fa-circle-plus"></i> ডিপোজিট
+                        </button>
+                        <button onclick="navTo('page-withdraw')" class="flex-1 bg-black/20 text-white border border-white/20 py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 hover:bg-black/30 transition">
+                            <i class="fa-solid fa-money-bill-transfer"></i> উইথড্র
+                        </button>
+                    </div>
+                </div>
+                <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
+                <div class="absolute bottom-0 left-0 w-24 h-24 bg-black/10 rounded-full -ml-8 -mb-8 blur-xl"></div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-3 mb-8">
+                <div onclick="navTo('page-tasks')" class="glass p-3 rounded-xl text-center cursor-pointer active:scale-95 transition">
+                    <div class="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-2 text-emerald-400 text-lg"><i class="fa-solid fa-gift"></i></div>
+                    <p class="text-[10px] text-slate-300 font-bold">বোনাস</p>
+                </div>
+                <div onclick="navTo('page-team')" class="glass p-3 rounded-xl text-center cursor-pointer active:scale-95 transition">
+                    <div class="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center mx-auto mb-2 text-blue-400 text-lg"><i class="fa-solid fa-users"></i></div>
+                    <p class="text-[10px] text-slate-300 font-bold">টিম</p>
+                </div>
+                <div onclick="customCopy(userData.phone)" class="glass p-3 rounded-xl text-center cursor-pointer active:scale-95 transition">
+                    <div class="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center mx-auto mb-2 text-purple-400 text-lg"><i class="fa-solid fa-share-nodes"></i></div>
+                    <p class="text-[10px] text-slate-300 font-bold">রেফার</p>
+                </div>
+                <div onclick="navTo('page-support')" class="glass p-3 rounded-xl text-center cursor-pointer active:scale-95 transition">
+                    <div class="w-10 h-10 rounded-full bg-pink-500/10 flex items-center justify-center mx-auto mb-2 text-pink-400 text-lg"><i class="fa-solid fa-headset"></i></div>
+                    <p class="text-[10px] text-slate-300 font-bold">সাপোর্ট</p>
+                </div>
+            </div>
+
+            <div class="bg-[#1e293b] rounded-3xl p-6 mb-24 border border-slate-700 relative overflow-hidden shadow-2xl">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="font-bold text-white text-sm flex items-center gap-2"><i class="fa-solid fa-dharmachakra text-amber-500 text-xl animate-spin-slow"></i> লাকি ড্র</h3>
+                    <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-1 rounded border border-slate-600">Daily: 1 Free</span>
+                </div>
+                <div class="relative w-44 h-44 mx-auto mb-6">
+                    <div class="absolute -top-3 left-1/2 -translate-x-1/2 text-amber-500 text-3xl z-10 drop-shadow-lg"><i class="fa-solid fa-caret-down"></i></div>
+                    <div id="wheel" class="w-full h-full rounded-full border-[6px] border-slate-800 bg-[#0f172a] flex items-center justify-center spin-wheel relative shadow-inner ring-2 ring-indigo-500/20">
+                        <i class="fa-solid fa-gem text-5xl text-indigo-500/80"></i>
+                    </div>
+                </div>
+                <button onclick="spinWheel()" class="w-full bg-gradient-to-r from-amber-500 to-orange-600 text-white py-3 rounded-xl font-bold text-sm shadow-lg active:scale-95 transition uppercase tracking-widest mb-6">SPIN NOW</button>
+                
+                <div class="bg-slate-900/60 rounded-xl p-3 border border-slate-700">
+                    <h4 class="text-[10px] text-emerald-400 font-bold mb-2 uppercase tracking-wide flex items-center gap-2"><i class="fa-solid fa-trophy"></i> সাম্প্রতিক বিজয়ী</h4>
+                    <div class="scroll-container">
+                        <div class="scroll-content space-y-2" id="winner-list">
+                            </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-invest" class="page">
+            <h2 class="text-2xl font-bold text-white mb-6 pl-3 border-l-4 border-indigo-500">প্রোডাক্ট লিস্ট</h2>
+            <div id="products-list" class="space-y-6 pb-24">
+                <div class="text-center py-20 text-slate-500 text-xs">
+                    <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-500 mx-auto mb-2"></div>
+                    লোডিং অফার...
+                </div>
+            </div>
+        </div>
+
+        <div id="page-tasks" class="page">
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-700 p-6 rounded-3xl mb-8 text-white shadow-lg relative overflow-hidden">
+                <h2 class="text-2xl font-bold relative z-10">মাইনিং টাস্ক</h2>
+                <p class="text-xs opacity-90 mt-1 relative z-10">মেয়াদ থাকা পর্যন্ত ইনকাম পাবেন</p>
+                <i class="fa-solid fa-coins absolute -right-5 -bottom-5 text-8xl opacity-20 rotate-12"></i>
+            </div>
+            <div id="my-investments-list" class="space-y-4 pb-24">
+                <p class="text-center text-slate-500 py-10 italic">কোনো একটিভ প্ল্যান নেই</p>
+            </div>
+        </div>
+
+        <div id="page-team" class="page">
+            <div class="bg-[#1e293b] p-8 rounded-3xl border border-slate-700 text-center mb-8 shadow-xl">
+                <p class="text-xs text-slate-400 uppercase tracking-widest">টোটাল মেম্বার</p>
+                <h1 class="text-5xl font-bold text-white my-3 tracking-tighter" id="team-total-disp">0</h1>
+                <div onclick="customCopy(userData.phone)" class="mt-4 bg-slate-800 py-2.5 px-5 rounded-xl border border-slate-600 flex items-center justify-center gap-3 cursor-pointer active:bg-slate-700 transition w-fit mx-auto">
+                    <div class="text-left">
+                        <p class="text-[9px] text-slate-500 uppercase">My Referral ID</p>
+                        <span class="text-sm text-indigo-300 font-mono font-bold" id="my-ref-code">...</span>
+                    </div>
+                    <i class="fa-regular fa-copy text-slate-400"></i>
+                </div>
+            </div>
+            <h3 class="font-bold text-white mb-4 pl-2 border-l-4 border-indigo-500 ml-1">মেম্বার লিস্ট</h3>
+            <div id="team-list" class="space-y-3 pb-24"></div>
+        </div>
+
+        <div id="page-profile" class="page">
+            <div class="text-center mb-10 pt-6">
+                <div class="w-24 h-24 bg-slate-800 rounded-full mx-auto flex items-center justify-center text-4xl text-white border-4 border-indigo-500 shadow-2xl mb-4">
+                    <i class="fa-solid fa-user-astronaut"></i>
+                </div>
+                <h3 class="font-bold text-white text-2xl mb-1" id="profile-name">...</h3>
+                <p class="text-sm text-slate-400 font-mono bg-slate-800 inline-block px-3 py-1 rounded-full" id="profile-phone">...</p>
+            </div>
+            <div class="bg-[#1e293b] rounded-3xl overflow-hidden border border-slate-700 mb-24 shadow-xl">
+                <div onclick="editProfile()" class="p-5 border-b border-slate-700 flex justify-between items-center cursor-pointer hover:bg-slate-800 transition">
+                    <div class="flex items-center gap-4"><i class="fa-solid fa-pen text-blue-400"></i><span class="text-sm text-slate-200">নাম পরিবর্তন</span></div>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-500"></i>
+                </div>
+                <div onclick="changePass()" class="p-5 border-b border-slate-700 flex justify-between items-center cursor-pointer hover:bg-slate-800 transition">
+                    <div class="flex items-center gap-4"><i class="fa-solid fa-key text-emerald-400"></i><span class="text-sm text-slate-200">পাসওয়ার্ড পরিবর্তন</span></div>
+                    <i class="fa-solid fa-chevron-right text-xs text-slate-500"></i>
+                </div>
+                <div onclick="logout()" class="p-5 flex justify-between items-center cursor-pointer hover:bg-red-500/10 transition text-red-400">
+                    <div class="flex items-center gap-4"><i class="fa-solid fa-power-off"></i><span class="text-sm font-bold">লগআউট</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-support" class="page">
+            <h2 class="text-2xl font-bold text-white mb-8 text-center">সাপোর্ট সেন্টার</h2>
+            <div class="space-y-4 mb-8">
+                <button onclick="openLink('tg')" class="w-full bg-[#229ED9] hover:bg-[#1e8ebf] text-white p-5 rounded-2xl flex items-center justify-between shadow-lg transition">
+                    <span class="font-bold flex items-center gap-4"><i class="fa-brands fa-telegram text-3xl"></i> টেলিগ্রাম গ্রুপ</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square opacity-70"></i>
+                </button>
+                <button onclick="openLink('fb')" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white p-5 rounded-2xl flex items-center justify-between shadow-lg transition">
+                    <span class="font-bold flex items-center gap-4"><i class="fa-brands fa-facebook text-3xl"></i> ফেসবুক পেজ</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square opacity-70"></i>
+                </button>
+            </div>
+            
+            <div class="bg-[#1e293b] rounded-2xl border border-slate-700 overflow-hidden flex flex-col h-[450px] shadow-xl">
+                <div id="support-chat-header" class="bg-slate-800 p-4 border-b border-slate-700 flex items-center gap-3">
+                    <div class="relative">
+                        <div class="w-10 h-10 rounded-full bg-slate-700 overflow-hidden">
+                            <img id="support-img" src="" class="w-full h-full object-cover" onerror="this.src='https://cdn-icons-png.flaticon.com/512/4712/4712109.png'">
+                        </div>
+                        <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-slate-800 rounded-full"></span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-white text-sm" id="support-name">Support Team</h4>
+                        <p class="text-[10px] text-emerald-400 font-mono">● Online</p>
+                    </div>
+                </div>
+                
+                <div id="chat-box" class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#0f172a]">
+                    </div>
+                <div class="p-3 bg-slate-800 flex gap-2">
+                    <input id="chat-input" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 text-white text-xs outline-none" placeholder="সমস্যা লিখুন...">
+                    <button onclick="sendChat()" class="bg-indigo-600 text-white w-10 h-10 rounded-xl flex items-center justify-center hover:bg-indigo-500">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="h-24"></div>
+        </div>
+
+        <div id="page-deposit" class="page">
+            <h2 class="text-2xl font-bold text-white mb-6 text-center">ব্যালেন্স অ্যাড</h2>
+            <div class="bg-[#1e293b] p-6 rounded-3xl border border-slate-700 space-y-6 shadow-2xl">
+                <select id="dep-method" class="input-field bg-slate-900 border-slate-600">
+                    <option value="Bkash">বিকাশ (Send Money)</option>
+                    <option value="Nagad">নগদ (Send Money)</option>
+                    <option value="Rocket">রকেট (Send Money)</option>
+                </select>
+                
+                <div class="bg-gradient-to-r from-indigo-900/50 to-purple-900/50 border border-indigo-500/30 p-5 rounded-2xl text-center relative overflow-hidden" onclick="customCopy(document.getElementById('admin-number').innerText)">
+                    <p class="text-[10px] text-indigo-300 font-bold uppercase mb-1 tracking-widest">এই নাম্বারে টাকা পাঠান</p>
+                    <h2 class="text-3xl font-mono text-white font-bold select-all" id="admin-number">Loading...</h2>
+                    <p class="text-[10px] text-slate-500 mt-2"><i class="fa-regular fa-copy"></i> ট্যাপ করে কপি করুন</p>
+                </div>
+
+                <input type="number" id="dep-amount" class="input-field" placeholder="টাকার পরিমাণ ( ৫০০ )">
+                <input type="text" id="dep-trx" class="input-field uppercase" placeholder="TrxID ( 8H5... )">
+                <button onclick="submitDeposit()" class="w-full gradient-bg py-4 rounded-xl font-bold text-white shadow-lg active:scale-95 transition">রিকোয়েস্ট পাঠান</button>
+            </div>
+        </div>
+
+        <div id="page-withdraw" class="page">
+            <h2 class="text-2xl font-bold text-white mb-6 text-center">উইথড্র রিকোয়েস্ট</h2>
+            <div class="bg-[#1e293b] p-6 rounded-3xl border border-slate-700 space-y-6 shadow-2xl">
+                
+                <div class="bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl flex items-start gap-3">
+                    <i class="fa-solid fa-circle-exclamation text-amber-500 mt-1"></i>
+                    <div>
+                        <p class="text-xs text-amber-200 font-bold">Withdraw Tax Info:</p>
+                        <p class="text-[10px] text-amber-400/80">ভ্যাট: <span id="tax-rate-display">0%</span> কাটা হবে। মিনিমাম উইথড্র ১০০ টাকা।</p>
+                    </div>
+                </div>
+
+                <input type="number" id="with-amount" class="input-field font-bold text-lg" placeholder="কত টাকা তুলবেন?">
+                <input type="number" id="with-number" class="input-field" placeholder="আপনার নাম্বার">
+                <select id="with-method" class="input-field bg-slate-900 border-slate-600">
+                    <option value="Bkash">বিকাশ</option>
+                    <option value="Nagad">নগদ</option>
+                    <option value="Rocket">রকেট</option>
+                </select>
+                <button onclick="submitWithdraw()" class="w-full gradient-bg py-4 rounded-xl font-bold text-white shadow-lg active:scale-95 transition">উইথড্র করুন</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="bottom-nav" class="hidden fixed bottom-0 w-full max-w-md bg-[#0b1121]/95 backdrop-blur-xl border-t border-slate-800 flex justify-around py-3 z-40 shadow-[0_-5px_30px_rgba(0,0,0,0.6)] pb-6">
+        <button onclick="navTo('page-home')" class="nav-btn active text-indigo-500 flex flex-col items-center gap-1 w-full transition duration-300 group">
+            <i class="fa-solid fa-house text-xl mb-0.5 group-active:scale-90 transition"></i><span class="text-[10px] font-bold">হোম</span>
+        </button>
+        <button onclick="navTo('page-invest')" class="nav-btn text-slate-500 flex flex-col items-center gap-1 w-full hover:text-indigo-300 transition duration-300 group">
+            <i class="fa-solid fa-rocket text-xl mb-0.5 group-active:scale-90 transition"></i><span class="text-[10px] font-bold">প্ল্যান</span>
+        </button>
+        <button onclick="navTo('page-tasks')" class="nav-btn text-slate-500 flex flex-col items-center gap-1 w-full hover:text-indigo-300 transition duration-300 group">
+            <i class="fa-solid fa-stopwatch text-xl mb-0.5 group-active:scale-90 transition"></i><span class="text-[10px] font-bold">টাস্ক</span>
+        </button>
+        <button onclick="navTo('page-profile')" class="nav-btn text-slate-500 flex flex-col items-center gap-1 w-full hover:text-indigo-300 transition duration-300 group">
+            <i class="fa-solid fa-user-circle text-xl mb-0.5 group-active:scale-90 transition"></i><span class="text-[10px] font-bold">প্রোফাইল</span>
+        </button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, doc, getDoc, setDoc, addDoc, onSnapshot, updateDoc, query, where, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // Firebase Config
+        const firebaseConfig = {
+          apiKey: "AIzaSyBNxUirhqnV97LiJjmKfsmQMJdVpFSi0MM",
+          authDomain: "electronic-invest-8b484.firebaseapp.com",
+          projectId: "electronic-invest-8b484",
+          storageBucket: "electronic-invest-8b484.firebasestorage.app",
+          messagingSenderId: "750750603316",
+          appId: "1:750750603316:web:0ce11d71869bae6022d261",
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const appId = 'electronic-invest-v1';
+
+        // Collections
+        const USERS = `artifacts/${appId}/public/data/users`;
+        const SETTINGS = `artifacts/${appId}/public/data/settings`;
+        const PRODUCTS = `artifacts/${appId}/public/data/products`;
+        const TRANSACTIONS = `artifacts/${appId}/public/data/transactions`;
+        const CHATS = `artifacts/${appId}/public/data/chats`;
+
+        // State
+        let activeUserPhone = localStorage.getItem('activeUserPhone');
+        let userData = null;
+        let globalSettings = {};
+        let sliderInterval = null;
+        let timerInterval = null;
+        let userIP = 'Unknown';
+
+        const fakeWinners = [
+            {p:'017****32', a:'৳50', t:'Just now'}, {p:'019****89', a:'iPhone 16', t:'1m ago'},
+            {p:'018****12', a:'৳100', t:'2m ago'}, {p:'013****55', a:'৳20', t:'3m ago'},
+            {p:'016****77', a:'৳500', t:'4m ago'}, {p:'017****99', a:'৳10', t:'5m ago'},
+            {p:'015****22', a:'৳50', t:'6m ago'}, {p:'019****11', a:'৳1000', t:'8m ago'}
+        ];
+
+        // Init Logic
+        (async function getIP() { try { const r = await fetch('https://api.ipify.org?format=json'); const d = await r.json(); userIP = d.ip; } catch (e) { console.log(e); userIP = 'Unknown-IP'; } })();
+
+        window.customCopy = (text) => {
+            if(!text) return;
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => Swal.fire({icon:'success',title:'Copied!',timer:800,showConfirmButton:false}));
+            } else {
+                const textArea = document.createElement("textarea"); textArea.value = text; textArea.style.position = "fixed"; document.body.appendChild(textArea); textArea.focus(); textArea.select();
+                try { document.execCommand('copy'); Swal.fire({icon:'success',title:'Copied!',timer:800,showConfirmButton:false}); } catch (err) {}
+                document.body.removeChild(textArea);
+            }
+        }
+
+        if(activeUserPhone) {
+            document.getElementById('auth-page').classList.add('hidden');
+            document.getElementById('app-ui').classList.remove('hidden');
+            document.getElementById('bottom-nav').classList.remove('hidden');
+            document.getElementById('bottom-nav').classList.add('flex');
+            initApp();
+        }
+
+        // --- AUTH ---
+        window.switchAuth = (mode) => {
+            document.getElementById('reg-fields').classList.toggle('hidden', mode === 'login');
+            document.getElementById('btn-login').className = mode==='login' ? 'flex-1 py-3 rounded-lg text-sm font-bold bg-indigo-600 text-white shadow-lg' : 'flex-1 py-3 rounded-lg text-sm font-bold text-slate-400';
+            document.getElementById('btn-register').className = mode==='register' ? 'flex-1 py-3 rounded-lg text-sm font-bold bg-indigo-600 text-white shadow-lg' : 'flex-1 py-3 rounded-lg text-sm font-bold text-slate-400';
+            document.getElementById('submit-btn').innerText = mode==='login' ? 'লগইন করুন' : 'অ্যাকাউন্ট খুলুন';
+            document.getElementById('submit-btn').dataset.mode = mode;
+        }
+
+        window.handleAuth = async () => {
+            const mode = document.getElementById('submit-btn').dataset.mode || 'login';
+            const phone = document.getElementById('auth-phone').value;
+            const pass = document.getElementById('auth-pass').value;
+            if(!phone || !pass || phone.length < 11 || pass.length < 4) return Swal.fire('Error', 'সঠিক তথ্য দিন', 'warning');
+            
+            showLoader(true);
+            const userRef = doc(db, USERS, phone);
+            const snap = await getDoc(userRef);
+
+            if(mode === 'register') {
+                const name = document.getElementById('reg-name').value;
+                if(!name) { showLoader(false); return Swal.fire('Error', 'নাম দিন', 'warning'); }
+                if(snap.exists()) { showLoader(false); return Swal.fire('Error', 'অ্যাকাউন্ট আছে', 'error'); }
+
+                const refCode = document.getElementById('reg-ref').value;
+                let referrer = null;
+                if(refCode) {
+                    const refSnap = await getDoc(doc(db, USERS, refCode));
+                    if(refSnap.exists()) { referrer = refCode; await updateDoc(doc(db, USERS, refCode), { teamSize: increment(1) }); }
+                }
+
+                await setDoc(userRef, { uid: phone, phone, name, password: pass, balance: 0, vipLevel: 0, referralCode: phone, referredBy: referrer, isActive: false, isBanned: false, ip: userIP, teamSize: 0, activeReferrals: 0, createdAt: new Date().toISOString(), investments: [], lastSpin: null });
+                showLoader(false); Swal.fire('Success', 'রেজিস্ট্রেশন সফল!', 'success'); window.switchAuth('login');
+            } else {
+                if(snap.exists() && snap.data().password === pass) { localStorage.setItem('activeUserPhone', phone); location.reload(); }
+                else { showLoader(false); Swal.fire('Error', 'ভুল তথ্য', 'error'); }
+            }
+        }
+
+        // --- MAIN APP LOGIC ---
+        function initApp() {
+            onSnapshot(doc(db, USERS, activeUserPhone), (d) => {
+                if(d.exists()) {
+                    userData = d.data();
+                    if(userData.isBanned) { document.getElementById('app-ui').classList.add('hidden'); document.getElementById('ban-screen').classList.remove('hidden'); return; }
+                    
+                    document.getElementById('header-name').innerText = userData.name.split(' ')[0];
+                    document.getElementById('header-phone').innerText = userData.phone;
+                    document.getElementById('header-status').innerText = userData.isActive ? 'Active' : 'Inactive';
+                    document.getElementById('header-status').className = userData.isActive ? 'text-[9px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'text-[9px] px-1.5 py-0.5 rounded font-bold bg-red-500/20 text-red-400 border border-red-500/30';
+                    document.getElementById('header-vip').innerText = "VIP " + userData.vipLevel;
+                    document.getElementById('balance-display').innerText = userData.balance.toFixed(2);
+                    document.getElementById('active-team-count').innerText = userData.activeReferrals || 0;
+                    document.getElementById('team-total-disp').innerText = userData.teamSize || 0;
+                    document.getElementById('profile-name').innerText = userData.name;
+                    document.getElementById('profile-phone').innerText = userData.phone;
+                    document.getElementById('my-ref-code').innerText = userData.phone;
+
+                    renderInvestments(userData.investments || []);
+                }
+            });
+
+            onSnapshot(doc(db, SETTINGS, 'general'), d => {
+                if(d.exists()) {
+                    globalSettings = d.data();
+                    if(globalSettings.popupText && !sessionStorage.getItem('noticeSeen')) {
+                        document.getElementById('modal-notice-text').innerText = globalSettings.popupText;
+                        document.getElementById('notice-modal').classList.remove('hidden');
+                        sessionStorage.setItem('noticeSeen', true);
+                    }
+                    if(globalSettings.sliderImages) startSlider(globalSettings.sliderImages);
+                    document.getElementById('admin-number').innerText = globalSettings.Bkash || 'Wait...';
+                    document.getElementById('tax-rate-display').innerText = (globalSettings.withdrawTax || 0) + "%";
+                }
+            });
+
+            loadProducts();
+            loadTeam();
+            loadChat();
+            renderInfiniteWinners();
+        }
+
+        // --- PRODUCTS ---
+        function loadProducts() {
+            onSnapshot(collection(db, PRODUCTS), s => {
+                const d = document.getElementById('products-list'); d.innerHTML = '';
+                s.forEach(doc => { 
+                    const p = doc.data(); 
+                    if(p.isHidden) return; // Hides deleted products
+
+                    const soldPercent = Math.floor(Math.random() * (95 - 60 + 1) + 60);
+                    const profit = p.dailyIncome * (p.validity || 30);
+                    
+                    d.innerHTML += `
+                    <div class="card-gradient p-5 rounded-3xl border border-slate-700 shadow-xl relative overflow-hidden group">
+                        <div class="absolute top-0 right-0 bg-indigo-600 text-white text-[10px] px-3 py-1 rounded-bl-xl font-bold">${p.validity || 30} Days</div>
+                        <div class="flex gap-4 items-center mb-4">
+                            <img src="${p.image}" class="w-24 h-24 bg-slate-900 rounded-2xl object-cover shadow-lg border border-slate-600">
+                            <div>
+                                <h4 class="text-white font-bold text-lg leading-tight mb-1">${p.name}</h4>
+                                <div class="text-xs text-slate-400 mb-2">Total: <span class="text-emerald-400 font-bold">৳${profit}</span></div>
+                                <h3 class="text-2xl font-bold text-indigo-400">৳${p.price}</h3>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800/50 rounded-xl p-3 flex justify-between items-center mb-4 border border-slate-700">
+                            <div class="text-center"><p class="text-[10px] text-slate-400 uppercase">Daily</p><p class="text-sm font-bold text-white">৳${p.dailyIncome}</p></div>
+                            <div class="w-[1px] h-8 bg-slate-600"></div>
+                            <div class="text-center"><p class="text-[10px] text-slate-400 uppercase">Sold</p><p class="text-sm font-bold text-white">${soldPercent}%</p></div>
+                        </div>
+                        <div class="mb-4"><div class="progress-bar"><div class="progress-fill" style="width: ${soldPercent}%"></div></div></div>
+                        <button onclick="buyProduct('${doc.id}','${p.name}',${p.price},${p.dailyIncome}, ${p.validity || 30})" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl transition active:scale-95 shadow-lg">BUY PLAN</button>
+                    </div>`; 
+                });
+            });
+        }
+
+        window.buyProduct = async (id, name, price, income, validity) => {
+            if(userData.balance < price) return Swal.fire('Error', 'ব্যালেন্স নেই', 'error');
+            const { isConfirmed } = await Swal.fire({title: 'Confirm', text: `৳${price} দিয়ে কিনবেন? মেয়াদ: ${validity} দিন`, icon: 'question', showCancelButton: true});
+            if(!isConfirmed) return;
+
+            const newInv = { id: Date.now().toString(), name, price, dailyIncome: income, validity: validity, lastClaim: null, date: new Date().toISOString() };
+            let updates = { balance: userData.balance - price, investments: [...(userData.investments || []), newInv] };
+
+            if(!userData.isActive) {
+                updates.isActive = true;
+                if(userData.referredBy) {
+                    const refRef = doc(db, USERS, userData.referredBy);
+                    await updateDoc(refRef, { balance: increment(25), activeReferrals: increment(1) });
+                }
+            }
+            await updateDoc(doc(db, USERS, activeUserPhone), updates);
+            Swal.fire('Success', 'কেনা সফল হয়েছে!', 'success');
+            navTo('page-tasks');
+        }
+
+        // --- TASKS ---
+        function renderInvestments(invs) {
+            const list = document.getElementById('my-investments-list');
+            list.innerHTML = '';
+            if(invs.length === 0) { list.innerHTML = '<p class="text-center text-slate-500 py-10 italic">কোনো একটিভ প্ল্যান নেই</p>'; return; }
+
+            const now = new Date();
+
+            invs.forEach((inv, index) => {
+                const buyDate = new Date(inv.date || 0);
+                const expiryDate = new Date(buyDate.getTime() + (inv.validity * 24 * 60 * 60 * 1000));
+                const isExpired = now > expiryDate && inv.date;
+
+                let statusBadge = `<span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-1 rounded h-fit">Running</span>`;
+                if(isExpired) statusBadge = `<span class="text-[10px] bg-red-500/10 text-red-400 px-2 py-1 rounded h-fit">Expired</span>`;
+
+                list.innerHTML += `
+                <div class="bg-[#1e293b] p-5 rounded-2xl border border-slate-700 shadow-md relative overflow-hidden">
+                    <div class="flex justify-between items-start mb-3">
+                        <div><h4 class="font-bold text-white text-base">${inv.name}</h4><p class="text-xs text-slate-400 mt-1">Daily: ৳${inv.dailyIncome}</p></div>
+                        ${statusBadge}
+                    </div>
+                    ${!isExpired ? `
+                    <button id="btn-claim-${index}" onclick="claimIncome(${index}, ${inv.dailyIncome})" class="w-full py-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 hidden"><i class="fa-solid fa-coins"></i> CLAIM ৳${inv.dailyIncome}</button>
+                    <div id="timer-box-${index}" class="w-full bg-slate-800 py-3 rounded-xl text-center border border-slate-700"><p class="text-[10px] text-slate-400 uppercase tracking-widest mb-1">Next Claim In</p><p class="text-lg font-mono font-bold text-indigo-400" id="timer-${index}">...</p></div>
+                    ` : `<div class="text-center text-xs text-red-400 py-2 border border-red-500/20 rounded-lg bg-red-500/5">মেয়াদ শেষ হয়েছে</div>`}
+                </div>`;
+            });
+            startTimers(invs);
+        }
+
+        function startTimers(invs) {
+            if(timerInterval) clearInterval(timerInterval);
+            const update = () => {
+                const now = new Date().getTime();
+                invs.forEach((inv, idx) => {
+                    const buyDate = new Date(inv.date || 0);
+                    const expiryDate = buyDate.getTime() + (inv.validity * 24 * 60 * 60 * 1000);
+                    if (now > expiryDate && inv.date) return;
+
+                    const last = inv.lastClaim ? new Date(inv.lastClaim).getTime() : 0;
+                    const target = last + 86400000;
+                    const diff = target - now;
+
+                    const btn = document.getElementById(`btn-claim-${idx}`);
+                    const box = document.getElementById(`timer-box-${idx}`);
+                    const txt = document.getElementById(`timer-${idx}`);
+                    if(!btn || !txt) return;
+
+                    if (diff <= 0) {
+                        btn.classList.remove('hidden'); btn.classList.add('bg-emerald-500', 'text-white', 'animate-pulse'); box.classList.add('hidden');
+                    } else {
+                        btn.classList.add('hidden'); box.classList.remove('hidden');
+                        const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                        const s = Math.floor((diff % (1000 * 60)) / 1000);
+                        txt.innerText = `${h}h ${m}m ${s}s`;
+                    }
+                });
+            };
+            update(); timerInterval = setInterval(update, 1000);
+        }
+
+        window.claimIncome = async (idx, amount) => {
+            showLoader(true);
+            const invs = [...userData.investments];
+            invs[idx].lastClaim = new Date().toISOString();
+            await updateDoc(doc(db, USERS, activeUserPhone), { balance: increment(amount), investments: invs });
+            showLoader(false); Swal.fire({icon: 'success', title: `৳${amount} Added!`, showConfirmButton: false, timer: 1500});
+        }
+
+        // --- WITHDRAW ---
+        window.submitWithdraw = async () => {
+            const amt = parseFloat(document.getElementById('with-amount').value);
+            const num = document.getElementById('with-number').value;
+            if(!amt || !num) return Swal.fire('Error', 'সব তথ্য দিন', 'warning');
+            if(userData.balance < amt) return Swal.fire({icon: 'error', title: 'ব্যালেন্স নেই', text: `আপনার আছে ৳${userData.balance.toFixed(2)}`});
+            if(amt < 100) return Swal.fire('Error', 'মিনিমাম উইথড্র ১০০ টাকা', 'warning');
+
+            showLoader(true);
+            await updateDoc(doc(db, USERS, activeUserPhone), { balance: increment(-amt) });
+            await addDoc(collection(db, TRANSACTIONS), {
+                userId: activeUserPhone, userName: userData.name, type: 'withdraw',
+                amount: amt, toNumber: num, method: document.getElementById('with-method').value,
+                status: 'pending', timestamp: new Date().toISOString()
+            });
+            showLoader(false); Swal.fire('Success', 'উইথড্র রিকোয়েস্ট সফল!', 'success');
+            navTo('page-home');
+        }
+
+        // --- DEPOSIT ---
+        window.submitDeposit = async () => { 
+            const amt = document.getElementById('dep-amount').value; 
+            const trx = document.getElementById('dep-trx').value; 
+            if(!amt || !trx) return Swal.fire('Error','তথ্য দিন','warning'); 
+            showLoader(true); 
+            await addDoc(collection(db, TRANSACTIONS), {userId: activeUserPhone, userName: userData.name, type: 'deposit', amount: parseFloat(amt), trxId: trx, method: document.getElementById('dep-method').value, status: 'pending', timestamp: new Date().toISOString()}); 
+            showLoader(false); Swal.fire('Success','জমা হয়েছে!','success'); navTo('page-home'); 
+        }
+
+        // --- SPIN ---
+        window.spinWheel = async () => {
+            const now = new Date();
+            const last = userData.lastSpin ? new Date(userData.lastSpin) : new Date(0);
+            if((now - last) < 86400000) return Swal.fire('Wait', 'আজকের স্পিন শেষ', 'warning');
+
+            const max = parseInt(globalSettings.spinMaxAmount || 10);
+            const win = Math.floor(Math.random() * max) + 1;
+            document.getElementById('wheel').style.transform = `rotate(${3000 + Math.random()*2000}deg)`;
+            
+            setTimeout(async () => {
+                await updateDoc(doc(db, USERS, activeUserPhone), { balance: increment(win), lastSpin: now.toISOString() });
+                Swal.fire('Win', `৳${win} জিতেছেন!`, 'success');
+                document.getElementById('wheel').style.transform = 'rotate(0deg)';
+            }, 4000);
+        }
+
+        // --- SUPPORT & CHAT ---
+        window.openLink = (type) => { 
+            const url = type === 'tg' ? globalSettings.telegramLink : globalSettings.facebookLink; 
+            if(url) window.open(url, '_blank'); else Swal.fire('Info', 'লিংক সেট করা নেই', 'info'); 
+        }
+
+        function loadChat() {
+            onSnapshot(doc(db, CHATS, activeUserPhone), d => {
+                const box = document.getElementById('chat-box'); 
+                box.innerHTML = '';
+                // Admin Profile Logic
+                const sName = globalSettings.supportName || 'Support Team';
+                const sImg = globalSettings.supportImage || 'https://cdn-icons-png.flaticon.com/512/4712/4712109.png';
+                document.getElementById('support-name').innerText = sName;
+                document.getElementById('support-img').src = sImg;
+
+                if(d.exists()) { 
+                    d.data().messages.forEach(m => { 
+                        const isMe = m.sender === 'user'; 
+                        const avatar = isMe ? '' : `<img src="${sImg}" class="w-6 h-6 rounded-full border border-slate-600 self-end mb-1">`;
+                        box.innerHTML += `
+                        <div class="flex ${isMe?'justify-end':'justify-start gap-2'} mb-2">
+                            ${!isMe ? avatar : ''}
+                            <div class="${isMe?'bg-indigo-600 rounded-br-none':'bg-slate-700 rounded-bl-none'} text-white px-3 py-2 rounded-2xl text-xs max-w-[75%] shadow-sm">
+                                ${m.text}
+                            </div>
+                        </div>`; 
+                    }); 
+                    box.scrollTop = box.scrollHeight; 
+                } else {
+                    box.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-slate-500 space-y-2">
+                        <img src="${sImg}" class="w-16 h-16 rounded-full opacity-50 grayscale">
+                        <p class="text-xs">কিভাবে সাহায্য করতে পারি?</p>
+                    </div>`;
+                }
+            });
+        }
+
+        window.sendChat = async () => { 
+            const txt = document.getElementById('chat-input').value; 
+            if(!txt) return; 
+            const ref = doc(db, CHATS, activeUserPhone); 
+            const snap = await getDoc(ref); 
+            const msg = { text: txt, sender: 'user', time: new Date().toISOString() }; 
+            if(snap.exists()) await updateDoc(ref, { messages: [...snap.data().messages, msg], lastMsg: txt }); 
+            else await setDoc(ref, { userId: activeUserPhone, phone: activeUserPhone, messages: [msg], lastMsg: txt }); 
+            document.getElementById('chat-input').value = ''; 
+        }
+
+        // --- UTILS ---
+        function renderInfiniteWinners() { 
+            const list = document.getElementById('winner-list'); 
+            const content = fakeWinners.map(w => `
+            <div class="flex justify-between items-center bg-slate-800 p-2 rounded-lg border border-slate-700/50">
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 rounded-full bg-indigo-900 text-indigo-300 flex items-center justify-center text-[9px]"><i class="fa-solid fa-user"></i></div>
+                    <p class="text-xs text-slate-300 font-mono">${w.p}</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs font-bold text-emerald-400">${w.a}</p>
+                    <p class="text-[8px] text-slate-500">${w.t}</p>
+                </div>
+            </div>`).join(''); 
+            list.innerHTML = content + content + content; 
+        }
+
+        function startSlider(images) { 
+            const b = document.getElementById('slider-box'); 
+            if(!images.length) return; 
+            let i=0; 
+            const show = () => b.innerHTML = `<img src="${images[i]}" class="slide active-slide w-full h-full object-cover">`; 
+            show(); 
+            if(sliderInterval) clearInterval(sliderInterval); 
+            sliderInterval = setInterval(() => { i=(i+1)%images.length; show(); }, 4000); 
+        }
+
+        function loadTeam() { 
+            onSnapshot(query(collection(db, USERS), where("referredBy", "==", activeUserPhone)), s => { 
+                const d = document.getElementById('team-list'); 
+                d.innerHTML = ''; 
+                if(s.empty) d.innerHTML = '<p class="text-center text-slate-500 text-xs mt-4">মেম্বার নেই</p>'; 
+                s.forEach(doc => { 
+                    const m=doc.data(); 
+                    d.innerHTML += `
+                    <div class="bg-[#1e293b] p-3 rounded-xl border border-slate-700 flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-slate-400"><i class="fa-solid fa-user"></i></div>
+                            <div><p class="text-sm text-white font-bold">${m.name}</p><p class="text-[10px] text-slate-500">${m.phone}</p></div>
+                        </div>
+                        <span class="text-[10px] px-2 py-1 rounded ${m.isActive?'bg-emerald-500/10 text-emerald-400':'bg-red-500/10 text-red-400'}">${m.isActive?'Active':'Inactive'}</span>
+                    </div>`; 
+                }); 
+            }); 
+        }
+
+        window.navTo = (id) => { 
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); 
+            document.getElementById(id).classList.add('active'); 
+            document.querySelectorAll('.nav-btn').forEach(b => { b.classList.remove('active', 'text-indigo-500'); b.classList.add('text-slate-500'); }); 
+            const btn = [...document.querySelectorAll('.nav-btn')].find(b => b.getAttribute('onclick').includes(id)); 
+            if(btn) { btn.classList.add('active', 'text-indigo-500'); btn.classList.remove('text-slate-500'); } 
+        }
+
+        window.logout = () => { localStorage.clear(); location.reload(); }
+        window.showLoader = (s) => document.getElementById('loader').classList.toggle('hidden', !s);
+        
+        window.editProfile = async () => { const {value:n} = await Swal.fire({input:'text',inputLabel:'নতুন নাম',inputValue:userData.name}); if(n) await updateDoc(doc(db,USERS,activeUserPhone),{name:n}); }
+        window.changePass = async () => { const {value:p} = await Swal.fire({input:'text',inputLabel:'নতুন পাসওয়ার্ড'}); if(p) await updateDoc(doc(db,USERS,activeUserPhone),{password:p}); }
+
+    </script>
+</body>
+</html>
